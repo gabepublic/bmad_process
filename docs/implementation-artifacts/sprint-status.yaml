@@ -1,0 +1,68 @@
+# generated: 2026-01-31
+# project: bmad-process
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: "{project-root}/docs/implementation-artifacts"
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: "2026-01-31"
+project: bmad-process
+project_key: NOKEY
+tracking_system: file-system
+story_location: "{project-root}/docs/implementation-artifacts"
+
+development_status:
+  epic-1: backlog
+  1-1-user-registration-email-password: backlog
+  1-2-user-login-logout: backlog
+  1-3-onboarding-flow: backlog
+  1-4-dashboard-landing: backlog
+  epic-1-retrospective: optional
+
+  epic-2: backlog
+  2-1-microphone-setup-permissions: backlog
+  2-2-speaker-volume-test: backlog
+  2-3-quick-start-path-dive-right-in: backlog
+  2-4-myqueue-path-difficulty-settings-see-the-setup-first: backlog
+  epic-2-retrospective: optional
+
+  epic-3: backlog
+  3-1-real-time-speech-to-text-assemblyai: backlog
+  3-2-text-to-speech-output-google-chirp-3-hd: backlog
+  3-3-claude-conversation-logic-turn-taking: backlog
+  3-4-session-state-conversation-interface: backlog
+  epic-3-retrospective: optional
+
+  epic-4: backlog
+  4-1-post-session-feedback-grounded-to-sharpen: backlog
+  4-2-audio-playback-replay-session-recording: backlog
+  4-3-session-history-list-feedback-playback: backlog
+  epic-4-retrospective: optional
