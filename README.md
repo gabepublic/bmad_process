@@ -7,6 +7,7 @@ Propose the BMAD process for team of developers; leveraging on the git branches 
 - Setup Next.js
 ```
 npx create-next-app@latest .
+npx playwright install
 ```
 
 - install bmad
@@ -88,3 +89,5 @@ development_status:
 - Go to the branch, Scrum Master will create the full story
 
 - Then, Developer agent will start developing the story
+
+- See the `docs/bmad-chathistory/sm-createstories-2_1-3_1-3_2.md` for better understanding of the process.

@@ -47,16 +47,16 @@ development_status:
   1-4-dashboard-landing: backlog
   epic-1-retrospective: optional
 
-  epic-2: backlog
-  2-1-microphone-setup-permissions: backlog
-  2-2-speaker-volume-test: backlog
+  epic-2: in-progress
+  2-1-microphone-setup-permissions: done
+  2-2-speaker-volume-test: review
   2-3-quick-start-path-dive-right-in: backlog
   2-4-myqueue-path-difficulty-settings-see-the-setup-first: backlog
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-real-time-speech-to-text-assemblyai: backlog
-  3-2-text-to-speech-output-google-chirp-3-hd: backlog
+  epic-3: in-progress
+  3-1-real-time-speech-to-text-assemblyai: review
+  3-2-text-to-speech-output-google-chirp-3-hd: ready-for-dev
   3-3-claude-conversation-logic-turn-taking: backlog
   3-4-session-state-conversation-interface: backlog
   epic-3-retrospective: optional
