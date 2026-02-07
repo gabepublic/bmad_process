@@ -56,7 +56,7 @@ development_status:
 
   epic-3: in-progress
   3-1-real-time-speech-to-text-assemblyai: review
-  3-2-text-to-speech-output-google-chirp-3-hd: ready-for-dev
+  3-2-text-to-speech-output-google-chirp-3-hd: review
   3-3-claude-conversation-logic-turn-taking: backlog
   3-4-session-state-conversation-interface: backlog
   epic-3-retrospective: optional

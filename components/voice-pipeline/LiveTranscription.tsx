@@ -1,17 +1,55 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSTT } from "@/lib/voice-pipeline/useSTT";
 
 export interface LiveTranscriptionProps {
   stream: MediaStream;
 }
 
+const TTS_API_TEST_TEXT = "Hello, this is a test of the text to speech.";
+const TTS_API_TEST_TEXT_NOSESSION = "Hello, this is a test of the text to speech without a session.";
+
 /**
  * Story 3.1 / 3.4: Displays live transcript from STT; Start/Stop controls.
  * Reuses MediaStream from Story 2.1 (no duplicate getUserMedia).
+ * Simulates LLM response: when transcript is final, sends statusText to Google TTS.
  */
 export function LiveTranscription({ stream }: LiveTranscriptionProps) {
-  const { transcript, isFinal, error, isActive, isConnecting, start, stop } = useSTT(stream);
+  const { transcript, isFinal, error, isActive, isConnecting, volume, setVolume, start, stop, sendTtsRequest } = useSTT(stream);
+  const lastTtsSentRef = useRef("");
+  const [ttsApiError, setTtsApiError] = useState<string | null>(null);
+  const [ttsApiLoading, setTtsApiLoading] = useState(false);
+
+  const testTtsViaApi = useCallback(async () => {
+    setTtsApiError(null);
+    setTtsApiLoading(true);
+    try {
+      const res = await fetch(`/api/tts?text=${encodeURIComponent(TTS_API_TEST_TEXT_NOSESSION)}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setTtsApiError((body as { error?: string }).error ?? `TTS failed (${res.status}). Check server terminal for [google-tts] logs.`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch (e) {
+      setTtsApiError(e instanceof Error ? e.message : "Could not play TTS.");
+    } finally {
+      setTtsApiLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isFinal && transcript && transcript !== lastTtsSentRef.current) {
+      lastTtsSentRef.current = transcript;
+      sendTtsRequest(transcript);
+    }
+    if (!isFinal) lastTtsSentRef.current = "";
+  }, [isFinal, transcript, sendTtsRequest]);
 
   const showStatus = isConnecting || isActive || transcript || error;
   const statusText = isConnecting
@@ -25,7 +63,22 @@ export function LiveTranscription({ stream }: LiveTranscriptionProps) {
       <h3 className="text-sm font-medium text-slate-700 dark:text-slate-300">
         Live transcription
       </h3>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+          <span>Volume</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            className="h-2 w-24 accent-slate-700 dark:accent-slate-400"
+            aria-label="Session volume"
+          />
+          <span className="w-8 tabular-nums">{Math.round(volume * 100)}%</span>
+        </label>
+        <span className="flex-1" />
         <button
           type="button"
           onClick={start}
@@ -42,13 +95,41 @@ export function LiveTranscription({ stream }: LiveTranscriptionProps) {
         >
           Stop
         </button>
+        <button
+          type="button"
+          onClick={() => sendTtsRequest(TTS_API_TEST_TEXT)}
+          disabled={!isActive}
+          className="rounded-md border border-slate-400 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-200 disabled:opacity-50 dark:border-slate-500 dark:text-slate-400 dark:hover:bg-slate-700"
+          title="Send test phrase over WebSocket (requires Start transcription first)."
+        >
+          Test TTS
+        </button>
+        <button
+          type="button"
+          onClick={testTtsViaApi}
+          disabled={ttsApiLoading}
+          className="rounded-md border border-emerald-500 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/40"
+          title="Test TTS via /api/tts — no session needed. Check server terminal for [google-tts] logs."
+        >
+          {ttsApiLoading ? "TTS…" : "Test TTS (no session)"}
+        </button>
       </div>
+      {ttsApiError && (
+        <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
+          {ttsApiError}
+        </p>
+      )}
       {error && (
         <div className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
           <p>{error}</p>
           {error.includes("Connection to transcription") && (
             <p className="mt-1 text-xs opacity-90">
               Run <code className="rounded bg-red-100 px-1 dark:bg-red-900/30">pnpm dev:voice</code> and set <code className="rounded bg-red-100 px-1 dark:bg-red-900/30">ASSEMBLYAI_API_KEY</code> in .env.local.
+            </p>
+          )}
+          {error.includes("Voice synthesis") && (
+            <p className="mt-1 text-xs opacity-90">
+              Ensure <code className="rounded bg-red-100 px-1 dark:bg-red-900/30">GOOGLE_APPLICATION_CREDENTIALS</code> in .env.local points to your service account JSON. See <code className="rounded bg-red-100 px-1 dark:bg-red-900/30">docs/implementation-artifacts/google-tts-credentials.md</code>.
             </p>
           )}
         </div>
