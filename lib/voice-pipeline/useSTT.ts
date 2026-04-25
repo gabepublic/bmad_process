@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { capturePCM } from "./capturePCM";
 
 const WS_PATH = "/ws/voice-session";
@@ -23,6 +23,7 @@ export interface UseSTTResult {
   start: () => void;
   stop: (clearError?: boolean) => void;
   sendTtsRequest: (text: string) => void;
+  textToSpeak: string | null;
 }
 
 export function useSTT(stream: MediaStream | null): UseSTTResult {
@@ -32,14 +33,22 @@ export function useSTT(stream: MediaStream | null): UseSTTResult {
   const [isActive, setIsActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [volume, setVolumeState] = useState(1);
+  const [textToSpeak, setTextToSpeak] = useState<string | null>(null);
   const volumeRef = useRef(1);
   const wsRef = useRef<WebSocket | null>(null);
   const captureRef = useRef<ReturnType<typeof capturePCM> | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  
+  // Keep streamRef in sync with stream prop
+  useEffect(() => {
+    streamRef.current = stream;
+  }, [stream]);
 
   const sendTtsRequest = useCallback((text: string) => {
     if (typeof text !== "string" || !text.trim()) return;
+    console.log("[useSTT] sendTtsRequest:", text);
     const ws = wsRef.current;
     const state = ws?.readyState;
     const open = state === WebSocket.OPEN;
@@ -69,13 +78,16 @@ export function useSTT(stream: MediaStream | null): UseSTTResult {
   }, []);
 
   const start = useCallback(() => {
-    if (!stream?.active) {
+    // Use streamRef to get the current stream, not the closure-captured one
+    const currentStream = streamRef.current;
+    if (!currentStream?.active) {
       setError("No microphone stream. Grant microphone access first.");
       return;
     }
     stop(true);
     setTranscript("");
     setIsFinal(false);
+    setTextToSpeak(null);
     setError(null);
     setIsConnecting(true);
 
@@ -89,8 +101,15 @@ export function useSTT(stream: MediaStream | null): UseSTTResult {
     ws.onopen = () => {
       setIsConnecting(false);
       setIsActive(true);
+      // Use streamRef to ensure we're using the current stream
+      const activeStream = streamRef.current;
+      if (!activeStream?.active) {
+        setError("Stream became inactive before capture could start.");
+        ws.close();
+        return;
+      }
       captureRef.current = capturePCM({
-        stream,
+        stream: activeStream,
         onChunk: (buffer) => {
           if (ws.readyState === WebSocket.OPEN) ws.send(buffer);
         },
@@ -107,11 +126,13 @@ export function useSTT(stream: MediaStream | null): UseSTTResult {
           isFinal?: boolean;
           userMessage?: string;
           data?: string;
+          text?: string;
         };
         if (data.type === "transcript_updated" || data.type === "transcript_final") {
           if (data.transcript != null) setTranscript(data.transcript);
           if (data.isFinal != null) setIsFinal(data.isFinal);
         }
+        if (data.type === "tts_text" && typeof data.text === "string") setTextToSpeak(data.text);
         if (data.type === "error" && data.userMessage) setError(data.userMessage);
         if (data.type === "ai_audio" && typeof data.data === "string") {
           const buf = base64ToArrayBuffer(data.data);
@@ -145,7 +166,7 @@ export function useSTT(stream: MediaStream | null): UseSTTResult {
       setIsConnecting(false);
       stop(false);
     };
-  }, [stream, stop]);
+  }, [stop]);
 
-  return { transcript, isFinal, error, isActive, isConnecting, volume, setVolume, start, stop, sendTtsRequest };
+  return { transcript, isFinal, error, isActive, isConnecting, volume, setVolume, start, stop, sendTtsRequest, textToSpeak };
 }

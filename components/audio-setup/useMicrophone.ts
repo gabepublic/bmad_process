@@ -55,14 +55,48 @@ export function useMicrophone(): UseMicrophoneResult {
       });
       return;
     }
+    
+    // If we already have an active stream that matches current state, don't do anything
+    const currentStream = streamRef.current;
+    if (currentStream?.active) {
+      // Only update state if it's different to prevent unnecessary re-renders
+      setStream((prevStream) => {
+        if (prevStream === currentStream) {
+          return prevStream; // Return same reference to prevent re-render
+        }
+        return currentStream;
+      });
+      setPermissionState((prevState) => {
+        if (prevState === "granted") {
+          return prevState; // Already granted, no need to update
+        }
+        return "granted";
+      });
+      return;
+    }
+    
     setIsRequesting(true);
     setError(null);
     try {
       const newStream = await mediaDevices.getUserMedia({ audio: true });
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      // Stop old stream tracks before replacing (only if different stream)
+      if (streamRef.current !== newStream) {
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+      }
       streamRef.current = newStream;
-      setStream(newStream);
-      setPermissionState("granted");
+      // Only update state if stream is actually different
+      setStream((prevStream) => {
+        if (prevStream === newStream) {
+          return prevStream; // Same object, return unchanged to prevent re-render
+        }
+        return newStream;
+      });
+      setPermissionState((prevState) => {
+        if (prevState === "granted") {
+          return prevState; // Already granted, no need to update
+        }
+        return "granted";
+      });
     } catch (err) {
       setStream(null);
       streamRef.current = null;
@@ -73,21 +107,35 @@ export function useMicrophone(): UseMicrophoneResult {
     }
   }, []);
 
-  // Query permission when supported (Chrome)
+  // Query permission once on mount and listen for changes when supported (Chrome)
+  // Don't depend on stream to avoid re-querying on every stream change
   useEffect(() => {
     if (typeof window === "undefined" || !navigator.permissions?.query) return;
     let cancelled = false;
+    let permissionStatus: PermissionStatus | null = null;
+    
     navigator.permissions
       .query({ name: "microphone" as PermissionName })
       .then((status) => {
         if (cancelled) return;
+        permissionStatus = status;
         setPermissionState(status.state as MicPermissionState);
+        // Listen for permission changes
+        status.onchange = () => {
+          if (!cancelled) {
+            setPermissionState(status.state as MicPermissionState);
+          }
+        };
       })
       .catch(() => {});
+    
     return () => {
       cancelled = true;
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
     };
-  }, [stream]);
+  }, []);
 
   // Cleanup stream on unmount
   useEffect(() => {

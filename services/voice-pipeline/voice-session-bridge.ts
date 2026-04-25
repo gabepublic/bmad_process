@@ -13,6 +13,7 @@
  */
 
 import type WebSocket from "ws";
+import { createOpenAILLMAdapter } from "@/providers/llm/openai-llm-adapter";
 import {
   createAssemblyAIAdapter,
   type TurnDetectionOptions,
@@ -37,6 +38,7 @@ function getTurnDetectionFromEnv(): TurnDetectionOptions | undefined {
   return Object.keys(opts).length > 0 ? opts : undefined;
 }
 
+// TODO: Switch provider based on configuration
 export function attachAssemblyAIToClientSocket(
   clientWs: WebSocket,
   apiKey: string
@@ -70,7 +72,17 @@ export function attachAssemblyAIToClientSocket(
 
   adapter.connect();
 
-  const ttsAdapter = createGoogleTTSAdapter({
+// TODO: Switch provider based on configuration
+const ttsAdapter = createGoogleTTSAdapter({
+    onError: (userMessage) => {
+      if (clientWs.readyState === 1) {
+        clientWs.send(JSON.stringify({ type: "error", userMessage }));
+      }
+    },
+  });
+
+// TODO: Switch provider based on configuration
+const llmAdapter = createOpenAILLMAdapter({
     onError: (userMessage) => {
       if (clientWs.readyState === 1) {
         clientWs.send(JSON.stringify({ type: "error", userMessage }));
@@ -99,6 +111,12 @@ export function attachAssemblyAIToClientSocket(
     }
   }
 
+  function sendTtsTextToClient(text: string): void {
+    if (clientWs.readyState === 1) {
+      clientWs.send(JSON.stringify({ type: "tts_text", text }));
+    }
+  }
+
   clientWs.on("message", (data: Buffer | ArrayBuffer | string, isBinary?: boolean) => {
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
     // Node ws passes all frames as Buffer; isBinary=false for text (e.g. tts_request JSON).
@@ -108,10 +126,22 @@ export function attachAssemblyAIToClientSocket(
       try {
         const msg = JSON.parse(asString) as { type?: string; text?: string };
         if (msg.type === "tts_request" && typeof msg.text === "string") {
-          console.log("[voice-session] TTS request received, text length:", msg.text.length);
-          handleTtsRequest(msg.text).catch((err) => {
-            console.error("[voice-session] handleTtsRequest rejected (unhandled):", err instanceof Error ? err.message : String(err));
-          });
+          const userText = msg.text;
+          console.log("[voice-session] TTS request received, text length:", userText.length);
+          (async () => {
+            try {
+              const response = await llmAdapter.generate({ input: userText });
+              const textToSpeak = response?.outputText?.trim();
+              if (textToSpeak) {
+                sendTtsTextToClient(textToSpeak);
+                await handleTtsRequest(textToSpeak);
+              } else {
+                console.warn("[voice-session] LLM returned no text, skipping TTS");
+              }
+            } catch (err) {
+              console.error("[voice-session] LLM or handleTtsRequest failed:", err instanceof Error ? err.message : String(err));
+            }
+          })();
         }
       } catch {
         // ignore invalid JSON

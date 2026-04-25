@@ -23,10 +23,35 @@ export function AudioLevelWaveform({
   const analyserRef = useRef<AnalyserNode | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationRef = useRef<number>(0);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    if (!stream || stream.getAudioTracks().length === 0) return;
+    if (!stream || stream.getAudioTracks().length === 0) {
+      // Cleanup if stream is removed
+      if (streamRef.current && !stream) {
+        cancelAnimationFrame(animationRef.current);
+        audioContextRef.current?.close();
+        audioContextRef.current = null;
+        analyserRef.current = null;
+        streamRef.current = null;
+      }
+      return;
+    }
+    
+    // If this is the same stream object, don't reinitialize
+    if (streamRef.current === stream && audioContextRef.current && analyserRef.current) {
+      return;
+    }
+    
     if (typeof window === "undefined" || typeof AudioContext === "undefined") return;
+    
+    // Cleanup previous stream's audio context if it exists
+    if (audioContextRef.current && streamRef.current !== stream) {
+      cancelAnimationFrame(animationRef.current);
+      audioContextRef.current.close();
+      audioContextRef.current = null;
+      analyserRef.current = null;
+    }
 
     let audioContext: AudioContext;
     let source: MediaStreamAudioSourceNode;
@@ -44,6 +69,7 @@ export function AudioLevelWaveform({
 
     audioContextRef.current = audioContext;
     analyserRef.current = analyser;
+    streamRef.current = stream;
     const ac = audioContext;
     const an = analyser;
 
@@ -88,6 +114,7 @@ export function AudioLevelWaveform({
       ac.close();
       audioContextRef.current = null;
       analyserRef.current = null;
+      // Don't clear streamRef here - let it be cleared when stream becomes null
     };
   }, [stream, width, height]);
 

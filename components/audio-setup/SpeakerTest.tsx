@@ -176,21 +176,23 @@ export function SpeakerTest({
         </div>
       )}
 
-      <div className="mt-2">
-        <button
-          type="button"
-          onClick={handleConfirm}
-          disabled={!hasInteracted}
-          className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-green-700 dark:hover:bg-green-800"
-        >
-          {confirmLabel}
-        </button>
-        {!hasInteracted && (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Play the test clip and adjust volume before continuing.
-          </p>
-        )}
-      </div>
+      {onConfirm && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={!hasInteracted}
+            className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-green-700 dark:hover:bg-green-800"
+          >
+            {confirmLabel}
+          </button>
+          {!hasInteracted && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Play the test clip and adjust volume before continuing.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
